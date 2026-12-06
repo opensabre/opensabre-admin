@@ -33,6 +33,7 @@ export const usePermissionStore = defineStore("permission", () => {
     try {
       const data = await MenuAPI.getRoutes(); // 获取当前登录人在当前产品下的菜单路由
       const dynamicRoutes = transformRoutes(data.routes);
+      mergeGatewayPolicyMenus(dynamicRoutes);
 
       routes.value = [...constantRoutes, ...dynamicRoutes];
       isRouteGenerated.value = true;
@@ -107,6 +108,39 @@ const transformRoutes = (routes: RouteItem[], isTopLevel: boolean = true): Route
     return normalizedRoute;
   });
 };
+
+function mergeGatewayPolicyMenus(routes: RouteRecordRaw[]) {
+  const gateway = routes.find((route) => route.path === "/gateway");
+  const children = gateway?.children;
+  if (!children) return;
+
+  const path = "/gateway/policies";
+  const groups = [
+    { key: "traffic", name: "GatewayTraffic" },
+    { key: "security", name: "GatewaySecurity" },
+    { key: "global", name: "GatewayGlobalRules" },
+  ].flatMap(({ key, name }) => {
+    const route = children.find(
+      (item) => item.name === name && item.component && !item.meta?.hidden
+    );
+    return route ? [{ key, route }] : [];
+  });
+  if (!groups.length || children.some((route) => route.path === path || route.path === "policies")) {
+    return;
+  }
+
+  const position = Math.min(...groups.map(({ route }) => children.indexOf(route)));
+  for (const { route } of groups) {
+    route.meta = { ...route.meta, hidden: true, activeMenu: path };
+  }
+  children.splice(position, 0, {
+    path: "policies",
+    name: "GatewayPolicies",
+    component: () => import("@/views/system/gateway/policies/index.vue"),
+    props: { groups: groups.map(({ key }) => key) },
+    meta: { title: "网关策略", icon: "setting" },
+  });
+}
 
 /** 非组件环境使用权限store */
 export function usePermissionStoreHook() {
