@@ -1,13 +1,15 @@
 <template>
   <div>
-    <div class="app-container policy-groups">
-      <el-tabs v-model="activeGroup" aria-label="网关策略分类">
-        <el-tab-pane v-for="group in groups" :key="group" :label="labels[group]" :name="group" />
-      </el-tabs>
+    <div class="app-container policy-tabs">
+      <el-card shadow="never">
+        <el-tabs v-model="activeTabName" aria-label="网关策略">
+          <el-tab-pane v-for="tab in tabs" :key="tab.name" :label="tab.label" :name="tab.name" />
+        </el-tabs>
+      </el-card>
     </div>
-    <Traffic v-if="activeGroup === 'traffic'" />
-    <Security v-else-if="activeGroup === 'security'" />
-    <GlobalRules v-else-if="activeGroup === 'global'" />
+    <Traffic v-if="activeTab?.group === 'traffic'" :embedded-tab="activeTab.name" />
+    <Security v-else-if="activeTab?.group === 'security'" :embedded-tab="activeTab.name" />
+    <GlobalRules v-else-if="activeTab?.group === 'global'" :embedded-tab="activeTab.name" />
   </div>
 </template>
 
@@ -18,17 +20,29 @@ import GlobalRules from "../global/index.vue";
 
 defineOptions({ name: "GatewayPolicies" });
 
-const labels = {
-  traffic: "流量治理",
-  security: "安全管理",
-  global: "全局规则",
-};
-const props = defineProps<{ groups: (keyof typeof labels)[] }>();
-const activeGroup = ref(props.groups[0]);
+const policyTabs = [
+  { group: "traffic", name: "rate-limits", label: "限流默认值" },
+  { group: "traffic", name: "circuit-breakers", label: "熔断与降级默认值" },
+  { group: "traffic", name: "fallbacks", label: "超时默认值" },
+  { group: "security", name: "authentication", label: "认证配置" },
+  { group: "security", name: "access-lists", label: "黑白名单" },
+  { group: "global", name: "filters", label: "全局过滤器" },
+  { group: "global", name: "cors", label: "跨域规则" },
+] as const;
+
+type PolicyTab = (typeof policyTabs)[number];
+const props = defineProps<{ groups: PolicyTab["group"][] }>();
+const tabs = computed(() => policyTabs.filter(({ group }) => props.groups.includes(group)));
+const activeTabName = ref(tabs.value[0]?.name);
+const activeTab = computed(() => tabs.value.find(({ name }) => name === activeTabName.value));
 </script>
 
 <style scoped>
-.policy-groups {
+.policy-tabs {
+  padding-bottom: 0;
+}
+
+.policy-tabs :deep(.el-card__body) {
   padding-bottom: 0;
 }
 </style>

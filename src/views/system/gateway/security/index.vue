@@ -1,13 +1,13 @@
 <template>
   <div class="app-container gateway-security">
-    <el-card shadow="never" class="gateway-security__tabs">
+    <el-card v-if="!embeddedTab" shadow="never" class="gateway-security__tabs">
       <el-tabs v-model="activeTab">
         <el-tab-pane label="认证配置" name="authentication" />
         <el-tab-pane label="黑白名单" name="access-lists" />
       </el-tabs>
     </el-card>
 
-    <GatewayRoute v-if="activeTab === 'authentication'" section="authentication" />
+    <GatewayRoute v-if="(embeddedTab ?? activeTab) === 'authentication'" section="authentication" />
 
     <AccessListPanel v-else />
   </div>
@@ -21,6 +21,7 @@ defineOptions({ name: "GatewaySecurity" });
 
 type SecurityTab = "authentication" | "access-lists";
 
+const { embeddedTab } = defineProps<{ embeddedTab?: SecurityTab }>();
 const route = useRoute();
 const activeTab = ref<SecurityTab>(resolveTab());
 
