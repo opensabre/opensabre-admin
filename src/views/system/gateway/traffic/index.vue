@@ -1,6 +1,6 @@
 <template>
   <div class="app-container gateway-tabs-page">
-    <el-card shadow="never" class="gateway-tabs-page__tabs">
+    <el-card v-if="!embeddedTab" shadow="never" class="gateway-tabs-page__tabs">
       <el-tabs v-model="activeTab" @tab-change="handleTabChange">
         <el-tab-pane label="限流默认值" name="rate-limits" />
         <el-tab-pane label="熔断与降级默认值" name="circuit-breakers" />
@@ -49,8 +49,22 @@ defineOptions({ name: "GatewayTraffic" });
 type TrafficTab = "rate-limits" | "circuit-breakers" | "fallbacks";
 type SettingsExpose = { load: () => Promise<void>; save: () => Promise<void> };
 
+const { embeddedTab } = defineProps<{ embeddedTab?: TrafficTab }>();
+const route = useRoute();
 const router = useRouter();
-const activeTab = ref<TrafficTab>("rate-limits");
+const activeTab = ref<TrafficTab>(resolveTab());
+watch(
+  () => route.path,
+  () => {
+    activeTab.value = resolveTab();
+  }
+);
+
+function resolveTab(): TrafficTab {
+  if (route.path.endsWith("/circuit-breakers")) return "circuit-breakers";
+  if (route.path.endsWith("/fallbacks")) return "fallbacks";
+  return "rate-limits";
+}
 const settingsRef = ref<SettingsExpose>();
 const saving = ref(false);
 const definitions: Record<
@@ -69,7 +83,7 @@ const definitions: Record<
   },
   fallbacks: { title: "超时默认值", policyType: "TIMEOUT", path: "/gateway/traffic/fallbacks" },
 };
-const currentDefinition = computed(() => definitions[activeTab.value]);
+const currentDefinition = computed(() => definitions[embeddedTab ?? activeTab.value]);
 
 async function handleTabChange(name: TabsPaneContext["paneName"]) {
   activeTab.value = name as TrafficTab;
@@ -87,7 +101,9 @@ async function savePolicy() {
   }
 }
 
-async function goReleaseCenter() { await router.push("/gateway/releases"); }
+async function goReleaseCenter() {
+  await router.push("/gateway/releases");
+}
 </script>
 
 <style scoped>
